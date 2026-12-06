@@ -1,13 +1,17 @@
-// The website demo: Colony Detection on two plates, with the Stats window's density plot under the plate.
+// The website demo: Colony Detection on one real plate, with the Stats window's density plot under it.
 //
-//   Guided tutorial   the practice plate with the study's training guide, ending in the training check
-//   Explore freely    a real plate, every setting and tool available, no guide
+//   Guided tutorial   the plate from poorly tuned settings, with the guided tutorial (study/demo_guide.py)
+//   Explore freely    the same plate from the program's own estimate, every setting and tool available
 //
 // Colony Detection's decisions run in Python (quantacolony/study/demo.py WebDemo, through ../app/bridge.js),
-// the same engine the study runs. This file shows the screens, turns mouse gestures into the tool calls the
-// desktop tools make (quantacolony/gui/tools.py), and redraws the density plot (density.js) after every
-// change. It follows ../app/main.js, the study's page, without the study: no form, no scored plates, no
-// review, nothing recorded or sent.
+// the same engine the study runs. Python takes a few seconds to load, so the page opens on a snapshot of
+// the plate's first state (snapshot.json and plate.jpg, written by tools/study/export_web.py from the same
+// engine): the plate, its outlines, the guide and the density plot show at once. Anything that needs
+// detection waits for Python with a "Starting the detection engine" note, then runs.
+//
+// This file shows the screens, turns mouse gestures into the tool calls the desktop tools make
+// (quantacolony/gui/tools.py), and redraws the density plot (density.js) whenever the accepted colonies
+// change. It follows ../app/main.js, the study's page, without the study: nothing is recorded or sent.
 
 import { Engine } from "../app/bridge.js";
 import { PlateView, isTyping } from "../app/canvas.js";
@@ -28,35 +32,41 @@ const CHIPS = { ModifyGlobalParameters: "Detect automatically · adjust settings
 const EXPLORE_TIPS = [
   "Change any setting in Step 1: detection runs again, and the curve below follows.",
   "Delete outlines on things that are not colonies, and add colonies the detection missed (Step 2).",
-  "The dashed curve is the distribution before your last change.",
+  "The curve shows the accepted colonies only; it changes when colonies are added or deleted.",
+  "The dashed curve is the distribution before the last change.",
   "Point at a tick under the curve to find that colony on the plate.",
 ];
 
-const state = { engine: new Engine(), which: null, plate: null, view: null, guide: null, settleTimer: null,
-                gesture: null, check: null, passed: false, sections: {} };
+const state = { engine: new Engine(), live: false, loaded: 0, snap: null, which: null, plate: null, view: null,
+                guide: null, settleTimer: null, gesture: null, sections: {} };
 
-// ===== opening a plate ==================================================================
-async function choose(which, reset = false) {
-  if (!reset && which === state.which) return;
-  if (state.which && !(await settleUnadded("mode"))) return;
-  $("choose").classList.add("hidden");
-  for (const b of ["btn-reset", "btn-undo", "btn-redo", "btn-finish"]) $(b).classList.remove("hidden");
-  $("which").classList.remove("hidden");
-  await busy(() => (reset ? state.engine.call("reset") : state.engine.call("open", which)));
-  if (reset && which === "guided") { state.check = null; state.passed = false; state.zoomedTo = null; }
-  if (state.which) state.sections[state.which] = openSections();       // each plate keeps its open sections
-  if (reset) delete state.sections[which];
-  state.which = which;
-  state.lastMode = null;
-  for (const b of $("which").children) b.classList.toggle("on", b.dataset.which === which);
-  state.density.clear();
-  state.plate = state.engine.call("plate");
-  await state.plateView.setImage(state.engine.image(state.plate.width, state.plate.height));
-  // The tutorial starts with every section closed (opening them is its first tasks); a real plate starts
-  // with Step 1 open.
-  const open = new Set(state.sections[which] || (which === "explore" ? ["grp-auto"] : []));
-  for (const d of document.querySelectorAll("details.group, details.sec")) d.open = open.has(d.id);
-  refresh();
+// ===== the engine, or the snapshot until it has loaded ===================================
+// Before Python is ready, what the page reads comes from the snapshot; anything that changes the plate
+// waits in whenLive.
+function call(name, ...args) {
+  if (state.live) return state.engine.call(name, ...args);
+  const s = state.snap[state.which || "explore"];
+  const read = { view: s.view, tutorial: s.tutorial, density: s.density, plate: s.plate,
+                 unadded: { drawn: 0, region: 0 } };
+  if (name in read) return read[name];
+  throw new Error(`${name} needs the detection engine`);
+}
+
+async function whenLive(work) {
+  if (!state.live) {
+    while (!state.liveReady) await new Promise(r => setTimeout(r, 50));   // the snapshot is still arriving
+    state.waiting = (state.waiting || 0) + 1;
+    showStarting();
+    try { await state.liveReady; } finally { state.waiting -= 1; showStarting(); }
+  }
+  return work();
+}
+
+function showStarting() {
+  const pill = $("starting");
+  const waiting = !state.live && state.waiting > 0;
+  pill.classList.toggle("hidden", !waiting);
+  if (waiting) pill.textContent = `Starting the detection engine… ${Math.round(100 * state.loaded)}%`;
 }
 
 async function busy(work) {
@@ -65,14 +75,49 @@ async function busy(work) {
   try { return await work(); } finally { $("busy").classList.add("hidden"); }
 }
 
+function act(name, ...args) {
+  if (!state.live) { whenLive(() => act(name, ...args)); return; }
+  call(name, ...args);
+  refresh();
+}
+
+// ===== opening the plate ================================================================
+async function choose(which, reset = false) {
+  if (!reset && which === state.which) return;
+  if (state.which && !(await settleUnadded("mode"))) return;
+  $("choose").classList.add("hidden");
+  document.body.classList.add("started");
+  if (reset) {
+    await whenLive(() => busy(() => call("reset")));
+    if (which === "guided") state.zoomedTo = null;
+  } else if (state.live) {
+    await busy(() => call("open", which));
+  }
+  if (state.which) state.sections[state.which] = openSections();       // each way keeps its open sections
+  if (reset) delete state.sections[which];
+  state.which = which;
+  state.lastMode = null;
+  for (const b of $("which").children) b.classList.toggle("on", b.dataset.which === which);
+  state.density.clear();
+  state.plateView.fit();                                       // each way opens on the whole plate
+  // The tutorial starts with every section closed (opening them is its first tasks); explore starts with
+  // Step 1 open.
+  const open = new Set(state.sections[which] || (which === "explore" ? ["grp-auto"] : []));
+  state.quiet = true;
+  for (const d of document.querySelectorAll("details.group, details.sec")) d.open = open.has(d.id);
+  await new Promise(r => setTimeout(r, 0));          // the toggle events fire before refresh reads the sections
+  state.quiet = false;
+  refresh();
+}
+
 function openSections() {
   return [...document.querySelectorAll("details[open]")].map(d => d.id);
 }
 
 // ===== everything shown ================================================================
 function refresh() {
-  const v = state.view = state.engine.call("view");
-  const t = state.guide = state.engine.call("tutorial", openSections());
+  const v = state.view = call("view");
+  const t = state.guide = call("tutorial", openSections());
   const hide = !!t.hide_outlines;
   state.plateView.setView(hide ? { ...v, colonies: [], pending: [], candidates: [] } : v);
   state.plateView.ring = null;
@@ -80,7 +125,6 @@ function refresh() {
   state.plateView.dotsCapture = !t.done && !!t.dots_capture;
   state.plateView.arrow = !t.done && t.arrow ? t.arrow : [];
   state.plateView.draw();
-  $("plate-label").textContent = state.which === "guided" ? "Practice plate" : "A real plate";
   for (const b of document.querySelectorAll(".mode")) b.classList.toggle("on", b.dataset.mode === v.mode);
   for (const [mode, panel] of Object.entries(PANELS)) $(panel).classList.toggle("hidden", mode !== v.mode);
   if (state.lastMode !== v.mode) {                               // the tool's group open, the other closed
@@ -93,7 +137,7 @@ function refresh() {
   }
   placeSettings(v.mode === "AddManyColonies");
   $("count").textContent = hide ? "–" : v.count;
-  $("chip").textContent = hide ? "The practice plate" : CHIPS[v.mode];
+  $("chip").textContent = hide ? "A plate of yeast colonies" : CHIPS[v.mode];
   setControls(v.settings);
   $("ctl-contour").checked = v.contour;
   $("count-detail").textContent = hide ? "" : `${v.count - v.added} automatic · ${v.added} added`;
@@ -117,20 +161,22 @@ function placeSettings(inRegion) {
 }
 
 // ===== the Stats window ================================================================
+// The curve follows the accepted colonies: it changes when detection runs, or when colonies are added or
+// deleted. Drawn circles and region outlines not added yet are left out (WebDemo.density).
 function renderDensity(hide) {
   const empty = $("kde-empty");
   if (hide) {                                                  // the guide's first step shows the photo alone
     state.density.clear();
     $("kde-summary").textContent = "";
-    empty.textContent = "The distribution of colony sizes appears here once colonies are detected.";
+    empty.textContent = "The size distribution of the accepted colonies appears here once colonies are detected.";
     empty.classList.remove("hidden");
     return;
   }
-  const d = state.engine.call("density");
+  const d = call("density");
   const kinds = Object.fromEntries(state.view.colonies.map(c => [c.id, c.kind]));
   state.density.update(d, kinds, state.view.selected);
   $("kde-summary").textContent = d.n
-    ? `${d.n} colonies · median radius ${fmtNum(d.median)} ${d.unit}`
+    ? `${d.n} accepted colonies · median radius ${fmtNum(d.median)} ${d.unit}`
       + (d.bandwidth ? ` · bandwidth ${fmtNum(d.bandwidth)} ${d.unit}` : "") : "";
   const few = d.n < 3;
   empty.textContent = few ? "A density curve needs at least 3 colonies." : "";
@@ -170,16 +216,16 @@ function readControls() {
 }
 
 function settingChanged(field, settle = true, trigger = "settings", override = {}) {
-  state.engine.call("setting_changing", field);
   const input = document.querySelector(`[data-field="${field}"]`);
   const out = input?.parentElement.querySelector("output");
   if (out && input) out.textContent = Number(input.value).toFixed(field === "sense" ? 3 : 2);
   clearTimeout(state.settleTimer);
-  const apply = () => busy(() => {
-    const result = state.engine.call("apply_settings", { ...readControls(), ...override }, trigger);
+  const apply = () => whenLive(() => busy(() => {
+    call("setting_changing", field);
+    const result = call("apply_settings", { ...readControls(), ...override }, trigger);
     refresh();
     if (!result.ok) $("status").textContent = result.error;
-  });
+  }));
   if (settle) state.settleTimer = setTimeout(apply, SETTLE_MS); else apply();
 }
 
@@ -189,16 +235,16 @@ function wireControls() {
   }
   for (const b of $("ctl-shape").children) b.onclick = () => settingChanged("detection_type", false, "shape", { shape: b.dataset.v });
   for (const b of $("ctl-color").children) b.onclick = () => settingChanged("level", false, "settings", { color: b.dataset.v });
-  $("btn-estimate").onclick = () => busy(() => { state.engine.call("estimate"); refresh(); });
+  $("btn-estimate").onclick = () => whenLive(() => busy(() => { call("estimate"); refresh(); }));
   for (const b of document.querySelectorAll(".mode")) b.onclick = () => setMode(b.dataset.mode);
   $("btn-delete").onclick = $("btn-delete-region").onclick = () => act("delete_selected");
-  $("btn-add").onclick = () => busy(() => act("add_pending"));
+  $("btn-add").onclick = () => whenLive(() => busy(() => act("add_pending")));
   $("btn-add-region").onclick = () => act("add_pending");
   for (const b of document.querySelectorAll(".btn-clear")) b.onclick = () => act("clear");
-  $("ctl-contour").onchange = e => busy(() => act("set_contour", e.target.checked));
+  $("ctl-contour").onchange = e => whenLive(() => busy(() => act("set_contour", e.target.checked)));
   $("btn-undo").onclick = () => act("undo");
   $("btn-redo").onclick = () => act("redo");
-  $("btn-finish").onclick = finishPlate;
+  $("btn-finish").onclick = () => whenLive(finishPlate);
   $("btn-reset").onclick = () => {
     const what = state.which === "guided" ? "Start the tutorial over from step 1?" : "Start this plate over from its first detection?";
     if (confirm(what)) choose(state.which, true);
@@ -214,21 +260,19 @@ function wireControls() {
     if (d.open && d.classList.contains("sec")) {                // one settings section open at a time
       for (const other of document.querySelectorAll("details.sec[open]")) if (other !== d) other.open = false;
     }
-    if (state.plate) refresh();
+    if (state.which && !state.quiet) refresh();
   });
 }
 
-function act(name, ...args) { state.engine.call(name, ...args); refresh(); }
-
 async function setMode(mode) {
   if (mode === state.view.mode) return;
-  if (await settleUnadded("mode")) act("set_mode", mode);
+  await whenLive(async () => { if (await settleUnadded("mode")) act("set_mode", mode); });
 }
 
 // Drawn circles and region outlines count only once added. Before Finish image or a tool change drops
 // them, ask: add them, discard them, or go back. Resolves true when the action can go ahead.
 async function settleUnadded(before) {
-  const u = state.engine.call("unadded");
+  const u = call("unadded");
   const n = u.drawn + u.region;
   if (!n) return true;
   const what = u.drawn ? (u.drawn === 1 ? "1 drawn circle" : `${u.drawn} drawn circles`)
@@ -248,8 +292,11 @@ async function settleUnadded(before) {
 }
 
 // ===== tools (quantacolony/gui/tools.py) ================================================
+// A gesture on the plate before Python is ready is not kept (it cannot be replayed sensibly); the note
+// says the engine is starting.
 const tools = {
   press(x, y, button) {
+    if (!state.live) { whenLive(() => {}); return; }
     const mode = state.view.mode;
     if (mode === "DeleteIndividualColonies" && button === "left") { act("delete_click", x, y); return; }
     if (mode === "DeleteManyColonies" || mode === "AddManyColonies") {
@@ -258,13 +305,13 @@ const tools = {
     }
     if (mode === "AddIndividualColonies") {
       const tolerance = state.plateView.screenToImage(EDGE_PX);
-      const [index, part] = state.engine.call("hit_circle", x, y, tolerance);
+      const [index, part] = call("hit_circle", x, y, tolerance);
       if (button === "right") { if (index >= 0) act("remove_circle", index, "right"); return; }
       if (index >= 0) {
         const c = state.view.pending[index];
         state.gesture = { kind: part === "edge" ? "resize" : "move", index, x0: x, y0: y, cx: c.x, cy: c.y, r: c.r };
       } else {
-        state.gesture = { kind: "draw", index: state.engine.call("add_circle", x, y, 0.5), x0: x, y0: y };
+        state.gesture = { kind: "draw", index: call("add_circle", x, y, 0.5), x0: x, y0: y };
       }
       refresh();
     }
@@ -279,8 +326,8 @@ const tools = {
       return;
     }
     const [cx, cy, r] = circleGeometry(g, x, y);
-    state.engine.call("update_circle", g.index, cx, cy, r, false);
-    state.view = state.engine.call("view");
+    call("update_circle", g.index, cx, cy, r, false);
+    state.view = call("view");
     state.plateView.setView(state.view);
   },
   release(x, y, button) {
@@ -309,7 +356,7 @@ function circleGeometry(g, x, y) {
 
 function wireKeys() {
   window.addEventListener("keydown", e => {
-    if (!state.view || !$("choose").classList.contains("hidden") || isTyping(e)) return;
+    if (!state.view || !state.which || isTyping(e)) return;
     const mode = state.view.mode;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); act(e.shiftKey ? "redo" : "undo"); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); act("redo"); return; }
@@ -318,17 +365,17 @@ function wireKeys() {
     if ((e.key === "Delete" || e.key === "Backspace") && mode.startsWith("Delete")) { e.preventDefault(); act("delete_selected"); return; }
     if (e.key === "Enter" && mode.startsWith("Add")) {
       e.preventDefault();
-      if (!(mode === "AddIndividualColonies" && state.guide && state.guide.block_add)) busy(() => act("add_pending"));
+      if (!(mode === "AddIndividualColonies" && state.guide && state.guide.block_add)) whenLive(() => busy(() => act("add_pending")));
     }
   });
 }
 
-// ===== the guide (study/guide.py STEPS) ================================================
+// ===== the guide (study/demo_guide.py) =================================================
 function renderGuide() {
   const t = state.guide;
   const guide = $("guide");
   if (t.explore) { point(""); renderExplore(guide); return; }
-  if (t.done) { point(""); renderPassed(guide); return; }
+  if (t.done) { point(""); renderFinished(guide); return; }
   const keepOpen = state.contextOpen === t.key;               // the context toggle stays as the visitor left it
   guide.innerHTML = `<div class="step"></div><h2></h2><ul class="checks"></ul><div class="buttons"></div>` +
     `<details class="context"><summary>More context</summary><p class="text"></p></details>`;
@@ -376,13 +423,12 @@ function renderGuide() {
     const view = state.plateView, side = Math.min(view.canvas.clientWidth, view.canvas.clientHeight) || 600;
     view.centerOn(t.ring[0], t.ring[1], Math.min(4 * view.fitScale, side / (3 * t.ring[2])));
   }
-  if (t.key === "finish" && state.check && !state.check.passed) renderCheck(guide);
 }
 
 function renderExplore(guide) {
   guide.innerHTML = `<div class="step">Explore freely</div><h2>A real plate</h2>
-    <p>A photo of yeast colonies from a real experiment. Measure it however you like: every colony should end up
-      with one outline on its outer edge, and nothing else outlined.</p><ul class="tips"></ul>`;
+    <p>Yeast colonies from a real experiment, six days after plating. Measure the plate however you like: each
+      colony you can tell apart gets one outline on its outer edge, and nothing else is outlined.</p><ul class="tips"></ul>`;
   for (const text of EXPLORE_TIPS) {
     const li = document.createElement("li");
     li.textContent = text;
@@ -390,45 +436,13 @@ function renderExplore(guide) {
   }
 }
 
-function renderPassed(guide) {
-  const c = state.check;
-  guide.innerHTML = `<div class="step">Guided tutorial</div><h2>Tutorial complete</h2><p class="passed"></p>
-    <p>You measured the practice plate as closely as new QuantaColony users must before they measure real
-      plates. Try the same tools on a real plate next.</p><div class="buttons"><button class="primary">Explore a real plate</button></div>`;
-  guide.querySelector(".passed").textContent = c
-    ? `Training check passed: ${c.found} of ${c.required} colonies found, ${c.correct} of ${c.outlines} outlines correct.` : "";
+function renderFinished(guide) {
+  guide.innerHTML = `<div class="step">Guided tutorial</div><h2>Tutorial complete</h2>
+    <p>You measured a real plate with every Colony Detection tool. In QuantaColony, Finish image saves the
+      colonies to your project and opens the next photo; the Stats module then compares plates like the curve
+      below. You can keep correcting this plate, or start from the program's own estimate.</p>
+    <div class="buttons"><button class="primary">Explore freely</button></div>`;
   guide.querySelector("button").onclick = () => choose("explore");
-}
-
-// The training check's result under the finish step: the two shares against the cutoffs, and a button that
-// steps through a few places to look again (the view moves there; nothing is drawn on the plate).
-function renderCheck(guide) {
-  const c = state.check;
-  const pct = v => `${Math.round(100 * v)}%`;
-  const box = document.createElement("div");
-  box.className = "check";
-  box.innerHTML = `<h3></h3><ul class="shares"><li></li><li></li></ul>
-    <p class="small">Here are a few places to look again; the rest of the plate is up to you. Correct it, then press
-    Finish image again.</p><button class="next-problem"></button>`;
-  box.querySelector("h3").textContent = `Not passed yet (check ${c.attempt})`;
-  const [a, b] = box.querySelectorAll(".shares li");
-  a.textContent = `Colonies found: ${pct(c.found_share)}; needed ${pct(c.found_min)}`;
-  b.textContent = `Outlines correct: ${pct(c.correct_share)}; needed ${pct(c.correct_min)}`;
-  a.className = c.found_share >= c.found_min ? "ok" : "short";
-  b.className = c.correct_share >= c.correct_min ? "ok" : "short";
-  const next = box.querySelector(".next-problem");
-  const problems = c.problems || [];
-  next.textContent = problems.length ? `Show a place to look again (1 of ${problems.length})` : "No places to show";
-  next.disabled = !problems.length;
-  next.onclick = () => {
-    const k = state.problem = ((state.problem ?? -1) + 1) % problems.length;
-    const [x, y, r, label] = problems[k];
-    const view = state.plateView;
-    view.centerOn(x, y, Math.max(3 * view.fitScale, Math.min(8 * view.fitScale, 60 / Math.max(r, 3))));
-    next.textContent = `Show a place to look again (${(k + 1) % problems.length + 1} of ${problems.length})`;
-    $("status").textContent = `Place ${k + 1} of ${problems.length}, at the center of the view: ${label}.`;
-  };
-  guide.appendChild(box);
 }
 
 // The control the next unchecked task uses stays outlined; inside a collapsed group or section, the
@@ -459,22 +473,42 @@ function anchorElement(anchor) {
 // ===== Finish image =====================================================================
 async function finishPlate() {
   if (!(await settleUnadded("finish"))) return;
-  const result = await busy(() => state.engine.call("finish_image"));
-  if (state.which === "guided") {
-    if (result.training) { state.check = result.training; state.problem = -1; }
-    refresh();
+  const result = await busy(() => call("finish_image"));
+  if (state.which === "guided" && result.early) {
+    $("status").textContent = "Finish image ends the tutorial at its last step; carry on with the step on the right.";
     return;
   }
-  $("explore-finish-text").textContent = `This plate has ${result.count} colonies. In QuantaColony, Finish image `
-    + "saves them to your project and opens the next photo, and the Stats module plots every plate together. "
+  if (state.which === "guided") { refresh(); return; }
+  $("explore-finish-text").textContent = `This plate has ${result.count} accepted colonies. In QuantaColony, Finish `
+    + "image saves them to your project and opens the next photo, and the Stats module plots every plate together. "
     + "This demo saves nothing, so you can keep changing this plate.";
   $("explore-finish").showModal();
 }
 
 // ===== start ============================================================================
-function progress(fraction, text) {
-  $("loading-bar").style.width = `${Math.round(fraction * 100)}%`;
-  $("loading-text").textContent = fraction < 1 ? text : "Choose how to start.";
+// The snapshot first, so the page is complete at once; Python loads behind it.
+async function showSnapshot() {
+  const [snap, image] = await Promise.all([
+    fetch("snapshot.json").then(r => r.json()),
+    fetch("plate.jpg").then(r => r.blob()),
+  ]);
+  state.snap = snap;
+  await state.plateView.setImage(image);
+  state.which = "explore";                                     // behind the first question: the full program
+  state.quiet = true;
+  $("grp-auto").open = true;
+  await new Promise(r => setTimeout(r, 0));
+  state.quiet = false;
+  refresh();
+  state.which = null;
+}
+
+async function startEngine() {
+  await state.engine.load((fraction, text) => { state.loaded = fraction; showStarting(); });
+  if (state.which) state.engine.call("open", state.which);
+  state.live = true;
+  showStarting();
+  if (state.which) { refresh(); state.density.ghost = null; state.density.draw(); }
 }
 
 async function main() {
@@ -482,13 +516,13 @@ async function main() {
   state.density = new DensityView($("kde"), ringColony);
   wireControls();
   wireKeys();
-  try {
-    await state.engine.load(progress);
-    for (const b of document.querySelectorAll(".choice")) b.disabled = false;
-    $("loading-bar").parentElement.classList.add("hidden");
-  } catch (error) {
-    $("loading-text").textContent = "The demo could not load in this browser: " + error.message;
-  }
+  await showSnapshot();                                         // the page first, then Python behind it
+  for (const b of document.querySelectorAll(".choice")) b.disabled = false;
+  state.liveReady = startEngine().catch(error => {
+    $("starting").textContent = "The detection engine could not load in this browser: " + error.message;
+    $("starting").classList.remove("hidden");
+    throw error;
+  });
 }
 
 main();

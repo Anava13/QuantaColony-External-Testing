@@ -17,17 +17,17 @@
 <header id="bar">
   <img src="../assets/logo.svg" alt="" class="logo">
   <span class="wordmark">QuantaColony</span><span class="crumb">Colony Detection demo</span>
-  <div id="which" class="which hidden" role="tablist">
+  <div id="which" class="which" role="tablist">
     <button data-which="guided" role="tab">Guided tutorial</button>
     <button data-which="explore" role="tab">Explore freely</button>
   </div>
   <span class="spacer"></span>
-  <span id="plate-label" class="plate-label"></span>
+  <span id="plate-label" class="plate-label">Yeast colonies, six days after plating</span>
   <span class="spacer"></span>
-  <button id="btn-reset" class="ghost hidden" title="Start this plate over">⟲ Reset</button>
-  <button id="btn-undo" class="ghost hidden" title="Undo (Ctrl+Z)">↶ Undo</button>
-  <button id="btn-redo" class="ghost hidden" title="Redo (Ctrl+Y)">↷ Redo</button>
-  <button id="btn-finish" class="primary hidden" title="Finish this plate">✓ Finish image</button>
+  <button id="btn-reset" class="ghost" title="Start this plate over">⟲ Reset</button>
+  <button id="btn-undo" class="ghost" title="Undo (Ctrl+Z)">↶ Undo</button>
+  <button id="btn-redo" class="ghost" title="Redo (Ctrl+Y)">↷ Redo</button>
+  <button id="btn-finish" class="primary" title="Finish this plate">✓ Finish image</button>
 </header>
 
 <main>
@@ -119,6 +119,7 @@
         <div id="chip"></div>
         <div id="zoom"><button id="btn-zoom-out">−</button><span id="zoom-level"></span><button id="btn-zoom-in">+</button><button id="btn-fit" title="Whole plate">⤢</button></div>
         <div id="busy" class="hidden">Working…</div>
+        <div id="starting" class="hidden"></div>
       </div>
       <section id="kde-window" class="window">
         <div class="window-bar"><span class="window-title">Stats · Colony size distribution</span>
@@ -137,20 +138,18 @@
     </aside>
   </section>
 
-  <!-- First choice, once Python has loaded -->
+  <!-- The first question, over the program (lightly blurred behind it) -->
   <div id="choose" class="overlay">
     <div class="note choose">
       <h2>Try QuantaColony's Colony Detection</h2>
-      <p class="small">The real program runs here, in this browser tab. Nothing is installed, and nothing you do
-        leaves this page.</p>
+      <p class="small">The program runs here, in this browser tab, on a real plate of yeast colonies. Nothing is
+        installed, and nothing you do leaves this page.</p>
       <div class="choices">
-        <button data-which="guided" class="choice" disabled><b>Guided tutorial</b><span>Learn each tool step by step on a
-          practice plate, then pass the same check new users pass.</span></button>
-        <button data-which="explore" class="choice" disabled><b>Explore freely</b><span>Open a real plate photo with every
-          setting and tool available, and watch the size distribution change as you work.</span></button>
+        <button data-which="guided" class="choice" disabled><b>Guided tutorial</b><span>Learn each tool step by step,
+          starting from poorly tuned settings.</span></button>
+        <button data-which="explore" class="choice" disabled><b>Explore freely</b><span>Start from the program's own
+          estimate with every setting and tool available, and watch the size distribution follow your changes.</span></button>
       </div>
-      <div class="bar"><div id="loading-bar"></div></div>
-      <div id="loading-text" class="small">Loading…</div>
     </div>
   </div>
 </main>

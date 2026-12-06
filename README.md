@@ -9,16 +9,22 @@ guided plate, then measure six plates in a random order. The results upload auto
 ## The website demo
 
 `demo/` is a second page from the same engine, for embedding on the QuantaColony website: Colony Detection
-on two plates, with no form, no study plates and nothing recorded or sent.
+on one real plate (`Dbf4_1_P4V2_6Days_Med_RepA` from combined.mat), with nothing recorded or sent.
 
-- **Guided tutorial:** the practice plate with the study's training guide, ending in the training check.
-- **Explore freely:** a real plate (study_05) with every setting and tool available.
-- **Stats window:** under the plate, the kernel density estimate of the colony radii (µm), computed as
-  QuantaColony's Stats density plots compute it, redrawn after every change; the dashed curve is the one
-  before the last change, and pointing at a tick under the curve rings that colony on the plate.
+- **Guided tutorial:** the plate from poorly tuned settings, with the study's lessons moved onto real
+  examples on this plate (`quantacolony/study/demo_guide.py`). It ends without a pass or fail.
+- **Explore freely:** the same plate from the program's own estimate, every setting and tool available.
+- **Stats window:** under the plate, the kernel density estimate of the accepted colonies' radii (µm),
+  computed as QuantaColony's Stats density plots compute it. It changes whenever the accepted colonies
+  change: detection runs, or colonies are added or deleted. The dashed curve is the one before the last
+  change; pointing at a tick under the curve rings that colony on the plate.
+- **No wait to start:** the page opens on a snapshot of the plate's first state (`demo/snapshot.json`,
+  `demo/plate.jpg`, written by `tools/study/export_web.py` from the demo's own engine), with the first
+  question over it. Python loads behind it; an action that needs detection before then shows "Starting
+  the detection engine" and runs once it is ready.
 
-Switching between the two keeps the work on each; Reset starts the shown plate over. The Python side is
-`quantacolony/study/demo.py` (WebDemo); the page is `demo/index.html`, `demo/demo.js` and `demo/density.js`.
+Switching between the two keeps the work on each; Reset starts the shown one over. The plate and its
+lesson targets are built by `tools/study/build_demo.py`.
 
 **Demo link:** https://anava13.github.io/QuantaColony-External-Testing/demo/
 

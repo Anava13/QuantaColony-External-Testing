@@ -21,19 +21,21 @@ export class Engine {
   // progress(fraction, text) reports the loading steps
   async load(progress) {
     progress(0.05, "Loading Python (first visit: about a minute)…");
+    // QuantaColony's own code downloads while Python loads
+    const code = fetch(CONFIG.pythonURL || "python.zip", { cache: "no-cache" }).then(r => r.arrayBuffer());
     await loadScript(PYODIDE + "pyodide.js");
     this.py = await window.loadPyodide({ indexURL: PYODIDE });
     progress(0.35, "Loading the image libraries…");
     await this.py.loadPackage(PACKAGES, { messageCallback: () => {} });
     progress(0.8, "Loading QuantaColony…");
-    const archive = await (await fetch(CONFIG.pythonURL || "python.zip", { cache: "no-cache" })).arrayBuffer();
+    const archive = await code;
     this.py.unpackArchive(archive, "zip", { extractDir: "/home/pyodide/app" });
     await this.py.runPythonAsync(`
 import sys
 sys.path.insert(0, "/home/pyodide/app")
-${CONFIG.engine === "demo" ? "from quantacolony.study.demo import WebDemo as Engine"
-                             : "from quantacolony.study.web import WebStudy as Engine"}
-study = Engine("/home/pyodide/app/quantacolony/study/bundle", "/home/pyodide/work")
+${CONFIG.engine === "demo"
+  ? 'from quantacolony.study.demo import WebDemo\nstudy = WebDemo("/home/pyodide/app/quantacolony/study/demo_bundle", "/home/pyodide/work")'
+  : 'from quantacolony.study.web import WebStudy\nstudy = WebStudy("/home/pyodide/app/quantacolony/study/bundle", "/home/pyodide/work")'}
 `);
     this.study = this.py.globals.get("study");
     progress(1, "Ready");

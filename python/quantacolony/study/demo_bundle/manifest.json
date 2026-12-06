@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "source": "combined.mat/part3/Dbf4_1_P4V2_6Days_Med_RepA.JPG",
+  "file": "plate.png",
+  "px_per_mm": 10.965510558496796,
+  "dish": [
+    477.7933333333333,
+    481.0,
+    481.0
+  ],
+  "poor": {
+    "level": 0.25,
+    "sense": 0.5,
+    "rmin": 2.0,
+    "rmax": 14.0,
+    "detection_type": "Irregular",
+    "split": false
+  },
+  "tuned": {
+    "level": 0.46,
+    "sense": 0.9,
+    "rmin": 2.0,
+    "rmax": 29.0,
+    "detection_type": "Irregular",
+    "split": true
+  },
+  "region_pinch": 0.05,
+  "marks": {
+    "scuff": {
+      "circle": [
+        868,
+        564,
+        20
+      ]
+    },
+    "clump": {
+      "box": [
+        125,
+        638,
+        202,
+        692
+      ]
+    },
+    "add": {
+      "circle": [
+        174,
+        555,
+        13
+      ]
+    },
+    "snap": {
+      "circle": [
+        160,
+        542,
+        13
+      ]
+    },
+    "chain": {
+      "colonies": [
+        [
+          183,
+          569,
+          11
+        ],
+        [
+          189,
+          586,
+          11
+        ],
+        [
+          202,
+          595,
+          10
+        ],
+        [
+          204,
+          613,
+          12
+        ],
+        [
+          208,
+          630,
+          9
+        ],
+        [
+          204,
+          641,
+          9
+        ],
+        [
+          210,
+          654,
+          9
+        ]
+      ],
+      "box": [
+        172,
+        557,
+        223,
+        666
+      ]
+    },
+    "pair": {
+      "colonies": [
+        [
+          708,
+          299,
+          13
+        ],
+        [
+          719,
+          286,
+          12.5
+        ]
+      ]
+    }
+  }
+}

@@ -41,11 +41,12 @@ TUNED_FIELDS = (("level", "Colony color", "sec-appearance", lambda v: "Dark" if 
                 ("split_pinch", "Minimum pinch", "sec-split", lambda v: f"{v:.2f}"))
 
 
-def settings_changes(params: DetectionParams) -> list:
-    """[(label, current, lesson value, section)] for every setting that differs from TUNED."""
+def settings_changes(params: DetectionParams, tuned: DetectionParams = TUNED) -> list:
+    """[(label, current, lesson value, section)] for every setting that differs from the lesson's settings
+    (TUNED on the practice plate; the website demo passes its own plate's)."""
     out = []
     for field_name, label, section, show in TUNED_FIELDS:
-        now, want = getattr(params, field_name), getattr(TUNED, field_name)
+        now, want = getattr(params, field_name), getattr(tuned, field_name)
         if label == "Colony color":
             differs = (now >= 0) != (want >= 0)
         elif label == "Brightness threshold":
