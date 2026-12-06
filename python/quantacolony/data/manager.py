@@ -666,7 +666,8 @@ class DataManager:
     # ----- photos and regions (project creation and cropping) ------------
     def add_photo(self, source: Path | bytes, px_per_mm: float | None = None, file_name: str = "",
                   scaling_method: str = "", scale: dict | None = None) -> int:
-        """Store a plate photo exactly as uploaded. source is a file path or the file's bytes.
+        """Store a plate photo exactly as uploaded (a camera RAW file as its developed PNG: data.photo_formats).
+        source is a file path or the file's bytes.
 
         The photo's scale (core.scale): `scale`, the evidence Cropping starts from (a dish scale gets its
         px/mm once Cropping saves the dish circle); else px_per_mm, a scale known from elsewhere (stored
@@ -674,6 +675,7 @@ class DataManager:
         a label kept with an imported scale."""
         from ..core.scale import FIXED, default_scale, scale_from_dict
         self._require_open()
+        from .photo_formats import stored_photo
         content = Path(source).read_bytes() if isinstance(source, (str, Path)) else bytes(source)
         file_name = file_name or (Path(source).name if isinstance(source, (str, Path)) else "photo")
         if px_per_mm is not None and px_per_mm <= 0:
@@ -685,6 +687,7 @@ class DataManager:
                 scale["source"] = scaling_method
         value = scale_from_dict(scale).px_per_mm()
         try:
+            content, file_name = stored_photo(content, file_name)     # a camera RAW file developed once
             Image.open(io.BytesIO(content)).verify()
         except Exception as error:
             raise ProjectError(f"{file_name} is not a readable image ({error})") from error

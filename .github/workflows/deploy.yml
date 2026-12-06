@@ -1,4 +1,4 @@
-# Deploys the study on every push to main:
+# Deploys the study (and the website demo in demo/) on every push to main:
 #   1. the upload service (worker/) to Cloudflare, with the GitHub token as its secret
 #   2. the study page to GitHub Pages, with config.js pointing at that upload service
 # Repository secrets needed: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, RESULTS_TOKEN.
@@ -66,7 +66,7 @@ jobs:
           UPLOAD_URL: ${{ needs.upload-service.outputs.url }}
         run: |
           mkdir _site
-          cp -r index.html app assets study.json _site/
+          cp -r index.html app assets study.json demo _site/
           (cd python && zip -qr ../_site/python.zip quantacolony)
           printf 'window.STUDY_CONFIG = { uploadUrl: "%s", contact: "Alejandro Navarro (Anava044@ucr.edu)" };\n' "$UPLOAD_URL" > _site/config.js
           cat _site/config.js

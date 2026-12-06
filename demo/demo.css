@@ -1,0 +1,44 @@
+/* The website demo: the study's styles (../app/style.css), plus the Guided / Explore switch, the first
+   choice, and the Stats window under the plate. Sized for an embedded window (an iframe) of any size
+   from about 1000 x 640 up. */
+
+#bar .which { display: inline-flex; margin-left: 14px; border: 1px solid var(--d-raised); border-radius: 8px; overflow: hidden; }
+#bar .which button { border: none; border-radius: 0; padding: 6px 14px; color: var(--d-muted); }
+#bar .which button.on { background: var(--d-raised); color: var(--d-text); font-weight: 600; }
+
+/* Colony Detection with the Stats window under the plate */
+#screen-detect.demo-grid { grid-template-columns: 270px 1fr 300px; }
+#center { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#center #stage { flex: 1; min-height: 0; }
+.window { flex: none; height: 230px; display: flex; flex-direction: column; background: var(--d-panel);
+          border-top: 1px solid var(--d-raised); }
+.window-bar { display: flex; align-items: baseline; gap: 12px; padding: 7px 14px; border-bottom: 1px solid var(--d-raised); }
+.window-title { font-weight: 600; color: var(--d-text); font-size: 13px; }
+.window-note { color: var(--d-muted); font-size: 12px; }
+.kde-body { position: relative; flex: 1; min-height: 0; }
+#kde { width: 100%; height: 100%; display: block; }
+.kde-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+             color: var(--d-muted); font-size: 13px; padding: 0 24px; text-align: center; }
+
+@media (max-width: 1180px) {
+  #screen-detect.demo-grid { grid-template-columns: 240px 1fr 250px; }
+  .window { height: 200px; }
+}
+@media (max-height: 700px) { .window { height: 180px; } }
+
+/* the first choice, over the page while Python loads */
+.overlay { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+           background: rgba(10, 11, 9, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.note.choose { background: var(--surface); color: var(--ink); border-radius: 12px; padding: 24px 28px; width: min(640px, 92%);
+               display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.note.choose h2 { margin: 0; font-size: 20px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.choice { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px 16px; border-radius: 10px;
+          border: 1px solid var(--rule); background: var(--page); line-height: 1.4; }
+.choice b { font-size: 15px; }
+.choice span { color: var(--ink2); font-size: 13px; }
+.choice:not(:disabled):hover { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(155, 224, 52, .35); }
+
+/* the guide's end cards */
+.guide .passed { color: var(--link); font-weight: 600; }
+.guide ul.tips { margin: 0; padding-left: 18px; color: var(--ink2); display: flex; flex-direction: column; gap: 5px; line-height: 1.4; }

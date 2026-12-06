@@ -1,6 +1,7 @@
-// The study's Python engine in the browser: Pyodide, the scientific libraries, and QuantaColony's own
-// code (python.zip: core, data and study). Everything Colony Detection decides runs in Python
-// (quantacolony/study/web.py); this file only loads it and converts values between the two languages.
+// The Python engine in the browser: Pyodide, the scientific libraries, and QuantaColony's own code
+// (python.zip: core, data and study). Everything Colony Detection decides runs in Python; this file only
+// loads it and converts values between the two languages. The study runs quantacolony/study/web.py
+// (WebStudy); the website demo sets STUDY_CONFIG.engine = "demo" and runs study/demo.py (WebDemo).
 
 const CONFIG = window.STUDY_CONFIG || {};
 const PYODIDE = CONFIG.pyodideURL || "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
@@ -30,14 +31,15 @@ export class Engine {
     await this.py.runPythonAsync(`
 import sys
 sys.path.insert(0, "/home/pyodide/app")
-from quantacolony.study.web import WebStudy
-study = WebStudy("/home/pyodide/app/quantacolony/study/bundle", "/home/pyodide/work")
+${CONFIG.engine === "demo" ? "from quantacolony.study.demo import WebDemo as Engine"
+                             : "from quantacolony.study.web import WebStudy as Engine"}
+study = Engine("/home/pyodide/app/quantacolony/study/bundle", "/home/pyodide/work")
 `);
     this.study = this.py.globals.get("study");
     progress(1, "Ready");
   }
 
-  // Call a WebStudy method; Python values come back as plain JavaScript values.
+  // Call an engine method; Python values come back as plain JavaScript values.
   call(name, ...args) {
     const pyArgs = args.map(a => (a !== null && typeof a === "object") ? this.py.toPy(a) : a);
     const result = this.study[name](...pyArgs);

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuantaColony · Colony Detection demo</title>
+<link rel="icon" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../app/style.css">
+<link rel="stylesheet" href="demo.css">
+<script src="../config.js"></script>
+<script>
+  // The website demo runs the same engine as the study (python.zip) with study/demo.py, and sends nothing.
+  window.STUDY_CONFIG = Object.assign({}, window.STUDY_CONFIG, { pythonURL: "../python.zip", engine: "demo", uploadUrl: "" });
+</script>
+</head>
+<body>
+<header id="bar">
+  <img src="../assets/logo.svg" alt="" class="logo">
+  <span class="wordmark">QuantaColony</span><span class="crumb">Colony Detection demo</span>
+  <div id="which" class="which hidden" role="tablist">
+    <button data-which="guided" role="tab">Guided tutorial</button>
+    <button data-which="explore" role="tab">Explore freely</button>
+  </div>
+  <span class="spacer"></span>
+  <span id="plate-label" class="plate-label"></span>
+  <span class="spacer"></span>
+  <button id="btn-reset" class="ghost hidden" title="Start this plate over">⟲ Reset</button>
+  <button id="btn-undo" class="ghost hidden" title="Undo (Ctrl+Z)">↶ Undo</button>
+  <button id="btn-redo" class="ghost hidden" title="Redo (Ctrl+Y)">↷ Redo</button>
+  <button id="btn-finish" class="primary hidden" title="Finish this plate">✓ Finish image</button>
+</header>
+
+<main>
+  <section id="screen-detect" class="demo-grid">
+    <aside id="left">
+      <details class="group" id="grp-auto">
+        <summary>Step 1 · Automatic detection</summary>
+        <button class="mode" id="mode-ModifyGlobalParameters" data-mode="ModifyGlobalParameters"><span>Detect automatically</span><kbd>1</kbd></button>
+        <p id="settings-moved" class="hint hidden">While Detect in a region is on, these settings sit under it and
+          apply inside its box.</p>
+        <div id="panel-settings" class="panel">
+          <details class="sec" id="sec-appearance">
+            <summary>Colony appearance</summary>
+            <div class="ctl-title">Colony color</div>
+            <div class="seg" id="ctl-color"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+            <div class="ctl-title">Colony shape</div>
+            <div class="seg" id="ctl-shape"><button data-v="Irregular">Irregular</button><button data-v="Circular">Circular</button></div>
+            <p class="hint">Circular fits a circle to each colony and errs toward missed colonies. Irregular follows
+              each colony's edge and errs toward false detections.</p>
+            <div id="circular-only">
+              <div class="ctl small-ctl" id="ctl-maxpix"><label>Largest object (px)</label><input type="number" min="0" max="10000" step="250" data-field="maxpix"></div>
+              <p class="hint">Circular only: blobs covering more pixels than this are left out before circles are fitted.</p>
+            </div>
+          </details>
+          <details class="sec" id="sec-threshold">
+            <summary>Brightness threshold</summary>
+            <div class="ctl" id="ctl-threshold"><label>Threshold <output></output></label><input type="range" min="0.01" max="0.99" step="0.01" data-field="threshold"></div>
+            <p class="hint">Pixels at or below this brightness (0 black, 1 white) count as colony.</p>
+          </details>
+          <details class="sec" id="sec-size">
+            <summary>Colony size</summary>
+            <div class="ctl-row">
+              <div class="ctl small-ctl" id="ctl-rmin"><label>Min radius (px)</label><input type="number" min="1" max="100" step="1" data-field="rmin"></div>
+              <div class="ctl small-ctl" id="ctl-rmax"><label>Max radius (px)</label><input type="number" min="0" max="200" step="1" data-field="rmax"></div>
+            </div>
+          </details>
+          <details class="sec" id="sec-sensitivity">
+            <summary>Sensitivity</summary>
+            <div class="ctl" id="ctl-sense"><label>Sensitivity <output></output></label><input type="range" min="0.01" max="1" step="0.005" data-field="sense"></div>
+          </details>
+          <details class="sec" id="sec-split">
+            <summary>Touching colonies</summary>
+            <label class="switch" id="ctl-split"><input type="checkbox" data-field="split"><span>Split touching colonies</span></label>
+            <div id="split-rows">
+              <div class="ctl"><label>Split above elongation <output></output></label><input type="range" min="0.05" max="0.99" step="0.05" data-field="split_elongation"></div>
+              <div class="ctl"><label>Minimum pinch <output></output></label><input type="range" min="0.05" max="0.9" step="0.05" data-field="split_pinch"></div>
+            </div>
+          </details>
+          <button id="btn-estimate">Estimate settings</button>
+        </div>
+      </details>
+      <details class="group" id="grp-manual">
+        <summary>Step 2 · Manual correction</summary>
+        <button class="mode" id="mode-DeleteIndividualColonies" data-mode="DeleteIndividualColonies"><span>Delete colonies</span><kbd>2</kbd></button>
+        <button class="mode" id="mode-DeleteManyColonies" data-mode="DeleteManyColonies"><span>Delete a region</span><kbd>3</kbd></button>
+        <button class="mode" id="mode-AddIndividualColonies" data-mode="AddIndividualColonies"><span>Add colonies</span><kbd>4</kbd></button>
+        <button class="mode" id="mode-AddManyColonies" data-mode="AddManyColonies"><span>Detect in a region</span><kbd>5</kbd></button>
+        <div id="panel-delete" class="panel hidden">
+          <p class="hint">Click outlines to select them, then delete.</p>
+          <button id="btn-delete" class="danger">Delete colonies (Del)</button>
+          <button class="btn-clear">Clear selection (Esc)</button>
+        </div>
+        <div id="panel-delete-region" class="panel hidden">
+          <p class="hint">Drag a box over outlines to select them, then delete.</p>
+          <button id="btn-delete-region" class="danger">Delete colonies (Del)</button>
+          <button class="btn-clear">Clear box (Esc)</button>
+        </div>
+        <div id="panel-add" class="panel hidden">
+          <p class="hint">Drag across a colony from edge to edge. A drawn circle (white, dashed) counts only after
+            you press Add colonies. Drag a circle's middle to move it, its edge to resize it; right-click removes it.</p>
+          <label class="switch" id="sw-contour"><input type="checkbox" id="ctl-contour"><span>Snap to colony edge</span></label>
+          <button id="btn-add" class="primary">Add colonies (Enter)</button>
+          <button class="btn-clear">Clear circles (Esc)</button>
+        </div>
+        <div id="panel-region" class="panel hidden">
+          <p class="hint">Drag a box over missed colonies. The settings below apply inside the box only; change them
+            until the outlines in the box match the colonies.</p>
+          <div id="region-settings"></div>
+          <button id="btn-add-region" class="primary">Add detected colonies (Enter)</button>
+          <button class="btn-clear">Clear region (Esc)</button>
+        </div>
+      </details>
+    </aside>
+
+
+    <div id="center">
+      <div id="stage">
+        <canvas id="plate"></canvas>
+        <div id="chip"></div>
+        <div id="zoom"><button id="btn-zoom-out">−</button><span id="zoom-level"></span><button id="btn-zoom-in">+</button><button id="btn-fit" title="Whole plate">⤢</button></div>
+        <div id="busy" class="hidden">Working…</div>
+      </div>
+      <section id="kde-window" class="window">
+        <div class="window-bar"><span class="window-title">Stats · Colony size distribution</span>
+          <span id="kde-summary" class="window-note"></span></div>
+        <div class="kde-body"><canvas id="kde"></canvas><div id="kde-empty" class="kde-empty hidden"></div></div>
+      </section>
+    </div>
+
+    <aside id="right">
+      <div class="card"><span id="count" class="big">0</span> colonies<div id="count-detail" class="small"></div>
+        <div class="legend"><span><i style="border-color:#2EC8BB"></i>detected</span><span><i style="border-color:#9C8CFF"></i>split from a mass</span>
+          <span><i style="border-color:#7BF501"></i>added by you</span><span><i style="border-color:#FF6B5E"></i>selected</span>
+          <span><i class="dashed"></i>drawn, not added yet</span></div></div>
+      <div id="status" class="small"></div>
+      <div id="guide" class="card guide"></div>
+    </aside>
+  </section>
+
+  <!-- First choice, once Python has loaded -->
+  <div id="choose" class="overlay">
+    <div class="note choose">
+      <h2>Try QuantaColony's Colony Detection</h2>
+      <p class="small">The real program runs here, in this browser tab. Nothing is installed, and nothing you do
+        leaves this page.</p>
+      <div class="choices">
+        <button data-which="guided" class="choice" disabled><b>Guided tutorial</b><span>Learn each tool step by step on a
+          practice plate, then pass the same check new users pass.</span></button>
+        <button data-which="explore" class="choice" disabled><b>Explore freely</b><span>Open a real plate photo with every
+          setting and tool available, and watch the size distribution change as you work.</span></button>
+      </div>
+      <div class="bar"><div id="loading-bar"></div></div>
+      <div id="loading-text" class="small">Loading…</div>
+    </div>
+  </div>
+</main>
+
+<dialog id="unadded">
+  <h2>Outlines not added</h2>
+  <p id="unadded-text"></p>
+  <div class="buttons">
+    <button class="primary" value="add">Add them to the colonies</button>
+    <button value="discard">Discard them</button>
+    <button value="back" class="link">Go back</button>
+  </div>
+</dialog>
+
+
+<dialog id="explore-finish">
+  <h2>Finish image</h2>
+  <p id="explore-finish-text"></p>
+  <form method="dialog"><button class="primary">Keep exploring</button></form>
+</dialog>
+
+<script type="module" src="demo.js"></script>
+</body>
+</html>

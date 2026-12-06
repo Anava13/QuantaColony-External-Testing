@@ -176,10 +176,8 @@ class PracticeGuide:
         return gd.facts_from(events, self.session.params, list(open_sections or ()), self.mode, self._places(),
                              self.practice_done, self.estimate_pressed, self.contour)
 
-    desktop = False                                # the desktop tour: tasks that open page sections are left out
-
     def _needs(self, step) -> list:
-        return [n for n in step.needs if not (self.desktop and getattr(n.check, "web_only", False))]
+        return list(step.needs)
 
     def tutorial(self, open_sections=()) -> dict:
         """The guide's current step with a checkmark per bullet, or done once the practice plate is saved.

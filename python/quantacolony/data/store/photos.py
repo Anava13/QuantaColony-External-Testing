@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from ..codec import array_to_blob, blob_to_array
+from ..photo_formats import to_rgb                  # also registers the HEIC / HEIF reader
 from ..packets import PhotoInfo
 from .project_file import ProjectFile, now
 
@@ -18,7 +19,7 @@ CACHE_SIZE = 4                    # decoded photos kept in memory
 
 
 def make_thumbnail(image: Image.Image) -> bytes:
-    small = image.convert("RGB")
+    small = Image.fromarray(to_rgb(image))
     small.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE))
     buffer = io.BytesIO()
     small.save(buffer, format="PNG", optimize=True)
@@ -109,7 +110,8 @@ class Photos:
                 raise KeyError(photo_id)
             if len(self._arrays) >= CACHE_SIZE:
                 self._arrays.pop(next(iter(self._arrays)))
-            array = np.array(Image.open(io.BytesIO(row["content"])).convert("RGB"))
+            with Image.open(io.BytesIO(row["content"])) as image:
+                array = to_rgb(image)
             array.setflags(write=False)
             self._arrays[photo_id] = array
         return self._arrays[photo_id]

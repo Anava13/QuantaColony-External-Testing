@@ -124,9 +124,8 @@ class GuideStep:
 
 
 class opened:
-    """The check of a task that opens a collapsed section of the browser study's page. The desktop program has
-    no collapsed sections, so its tour leaves these tasks out (web_only)."""
-    web_only = True
+    """The check of a task that opens a collapsed group or section (the browser study's page and the desktop
+    Colony Detection window have the same ones)."""
 
     def __init__(self, section: str):
         self.section = section
