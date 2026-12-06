@@ -40,9 +40,17 @@
 .choice span { color: var(--ink2); font-size: 13px; }
 .choice:not(:disabled):hover { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(155, 224, 52, .35); }
 
-/* while Python loads: a note on the plate when something waits for it */
-#starting { position: absolute; top: 48px; right: 12px; background: rgba(22, 23, 20, .94); color: var(--d-text);
-            border: 1px solid var(--d-accent); border-radius: 12px; padding: 5px 12px; font-size: 13px; }
+/* while Python loads: a spinning circle in QuantaColony green on the plate, and a busy cursor over it */
+#starting { position: absolute; top: 48px; right: 12px; display: flex; align-items: center; gap: 9px;
+            background: rgba(22, 23, 20, .94); color: var(--d-text); border: 1px solid var(--d-raised);
+            border-radius: 14px; padding: 6px 12px 6px 8px; font-size: 13px; }
+#starting.waiting { border-color: var(--d-accent); animation: pulse 1s ease-in-out infinite alternate; }
+#starting.failed .spinner { display: none; }
+.spinner { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2.5px solid rgba(123, 245, 1, .22);
+           border-top-color: var(--d-accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { from { box-shadow: 0 0 0 0 rgba(123, 245, 1, .0); } to { box-shadow: 0 0 0 4px rgba(123, 245, 1, .35); } }
+#stage.loading, #stage.loading #plate { cursor: progress; }
 
 /* the guide's end cards */
 .guide .passed { color: var(--link); font-weight: 600; }

@@ -62,11 +62,14 @@ async function whenLive(work) {
   return work();
 }
 
+// Until Python is ready, a spinning circle on the plate says the engine is starting, and the cursor over
+// the plate shows it is busy; it pulses when something waits for it.
 function showStarting() {
   const pill = $("starting");
-  const waiting = !state.live && state.waiting > 0;
-  pill.classList.toggle("hidden", !waiting);
-  if (waiting) pill.textContent = `Starting the detection engine… ${Math.round(100 * state.loaded)}%`;
+  pill.classList.toggle("hidden", state.live);
+  pill.classList.toggle("waiting", !state.live && state.waiting > 0);
+  $("stage").classList.toggle("loading", !state.live);
+  if (!state.live) $("starting-text").textContent = `Starting the detection engine… ${Math.round(100 * state.loaded)}%`;
 }
 
 async function busy(work) {
@@ -518,9 +521,10 @@ async function main() {
   wireKeys();
   await showSnapshot();                                         // the page first, then Python behind it
   for (const b of document.querySelectorAll(".choice")) b.disabled = false;
+  showStarting();
   state.liveReady = startEngine().catch(error => {
-    $("starting").textContent = "The detection engine could not load in this browser: " + error.message;
-    $("starting").classList.remove("hidden");
+    $("starting").classList.add("failed");
+    $("starting-text").textContent = "The detection engine could not load in this browser: " + error.message;
     throw error;
   });
 }
