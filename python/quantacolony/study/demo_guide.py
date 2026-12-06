@@ -93,7 +93,7 @@ def holds(rect, box) -> bool:
 def places(plate: DemoPlate, colonies, selection_rect, roi, candidates) -> dict:
     """The checks study/guide.py facts_from reads, at the demo plate's marks:
     marker_clear (the scuff has no outline), condensation_clear and cond_boxed (the badly cut group),
-    faint_added (the Add colonies target), snap_added, dots_boxed / dots_found / added_dots (the chain),
+    faint_added (an outline on the Add colonies target; the step itself takes any added circle), snap_added, dots_boxed / dots_found / added_dots (the chain),
     mass (the pair: no outline over both, each with its own outline)."""
     m = plate.marks
     sx, sy, sr = m["scuff"]["circle"]
@@ -221,13 +221,14 @@ def steps(plate: DemoPlate) -> tuple:
                   "circles into colonies, outlined in lime.",
                   (Need("Choose Add colonies", "mode-AddIndividualColonies",
                         lambda f: f.mode == "AddIndividualColonies" or f.added_one),
-                   Need("Drag across the colony the arrow points to, edge to edge", "plate", lambda f: f.drew),
+                   Need("Drag across the colony the arrow points to, edge to edge", "plate",
+                        lambda f: f.drew or f.added_one),
                    Need("Press Add colonies: the circle turns lime and the count goes up", "btn-add",
-                        lambda f: f.added_one and f.faint_added)),
+                        lambda f: f.added_one)),
                   ring="add", tuned=True),
         GuideStep("add_tools", "Snap and remove",
                   "Snap to colony edge fits a drawn circle to the colony's own outline. It needs a clear edge, like "
-                  "the one around the chain's top colony. Where colonies blur into each other it finds no edge and "
+                  "the one around the chain colony the arrow points to. Where colonies blur into each other it finds no edge and "
                   "leaves the circle as drawn; size that circle by hand. A right-click removes a drawn circle before "
                   "it is added.",
                   (Need("Turn on Snap to colony edge", "sw-contour", lambda f: f.contour_on or f.snapped),
